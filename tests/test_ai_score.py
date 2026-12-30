@@ -437,3 +437,13 @@ def test_cli_newspic_brief_aliases_and_title(tmp_path):
     kinds = {(a["id"], a["kind"]) for a in full["advisory"]}
     assert full["char_count"] > 0 and ("salience", "point") in kinds and ("neg_contrast", "title") in kinds
 
+
+@pytest.mark.parametrize("experience,flagged", [("当场愣住了", False), ("无", True)])
+def test_cli_newspic_brief_reads_its_own_experiences(tmp_path, experience, flagged):
+    """手动预检和发布门同口径:不另传 --brief 时,贴图 brief 自带的 experiences 就是出处。"""
+    brief = tmp_path / "brief.md"
+    brief.write_text(f'---\nexperiences:\n  - "{experience}"\n---\n\n# 要点\n\n1. 空列表导出会抛异常\n\n'
+                     "# 短文本\n\n我当场愣住了。\n", encoding="utf-8")
+    full = json.loads(_cli(str(brief), "--newspic-brief", "--json").stdout)
+    assert any(a["id"] == "unsourced_experience" for a in full["advisory"]) is flagged
+

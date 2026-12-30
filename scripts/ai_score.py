@@ -495,6 +495,7 @@ def main():
            "account": args.account, "title": args.title, "digest": args.digest}
     extra, fm_title = [], ""
     if args.newspic_brief:
+        ctx["brief_text"] = ctx["brief_text"] or md   # 贴图 brief 自带 experiences,和发布门同口径
         md, extra, fm_title = _newspic_parts(md)
         args.mode = "newspic"
     elif args.digest is None:   # E5:默认摘要与 publish 发出去的那份完全一致;排版卡等不发布的稿显式传 --digest ""

@@ -501,12 +501,13 @@ python3 scripts/toutiao_publish.py --check        # 只检查登录态
 
 ## 贴图模式(newspic / 图片消息,与文章模式并列)
 
-和上面 7 阶段的"图文"(news)流程**并列**的第二种发布形态。对标微信公众号的"图片消息":5-10 张图的**卡片墙** + 一段 100-300 字的**短描述**,适合拆卡式讲解 / 信息点串 / 图片清单等"文字偏少、靠图主导"的内容。
+和上面 7 阶段的"图文"(news)流程**并列**的第二种发布形态。对标微信公众号的"图片消息":5-10 张图的**卡片墙** + 一段约 300 字以内的**短描述**,适合拆卡式讲解 / 信息点串 / 图片清单等"文字偏少、靠图主导"的内容。
 
 - 默认风格:高密度手绘水彩信息图,账号 `newspic_image_style` → 兜底 `infographic-warm`,**不需要在 brief.md 里写 `image_style`**
 - 4 步流程:`brief.md → newspic_build.py 拆卡 → scripts/generate_image.py 批量生图 → publish.py --type newspic`
 - 一卡一个具体信息点(数字 / 步骤 / 命令),不写格言;卡面文字画进图里后改不了,要点和短文本都按改稿清单 A 层处理。lint 不查格言收束和功能性标签(写在最后、记住这 N 件事这类),生图前逐条人工核对
 - 预检:`newspic_build.py` 把要点的命中写进 `card_plan.json` 的 `warnings`,**生图前**先看,有命中先按语境检查要点，不因句式命中而强改;`python3 scripts/ai_score.py brief.md --newspic-brief --advisory` 检查 brief 的 title、要点和短文本(短文本按 newspic 权重打分;title 含同形字时和 publish 一样报硬门)
+- 生图后逐张回读卡面(错字、数字、要点推不出的内容);发布前人工核对和发布后复盘见 newspic-mode.md
 - 限制:最多 20 张图(建议 5-10);不支持多平台同步和行内标色;每张图占永久素材名额
 
 brief.md 字段说明、何时用贴图 vs 图文的判据表、完整 4 步流程与限制,详见 [references/newspic-mode.md](references/newspic-mode.md)。

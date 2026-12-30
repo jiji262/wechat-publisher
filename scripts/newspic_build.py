@@ -37,7 +37,7 @@ brief.md 结构(尖括号是占位说明,不是可用的句子):
 
     # 短文本
 
-    <可选,100-300 字;不写由 Claude 根据要点生成>
+    <可选,约 300 字以内;不写由 Claude 根据要点生成>
 
 -------
 
@@ -416,7 +416,8 @@ def main():
     print("\n下一步:")
     print("  1. 先处理各卡 warnings,再按 card_plan.json 里每张卡的 prompt 调 scripts/generate_image.py 生图")
     print(f"     目标路径: {brief_path.parent}/images/01.png, 02.png, ...")
-    print("  2. 如短文本未填,Claude 根据要点撰写 100-300 字短描述写入 brief.md '# 短文本' 小节")
+    print("     生图后逐张打开,对照要点核对文字和数字")
+    print("  2. 如短文本未填,Claude 根据要点写短描述(通常不超过 300 字)填进 brief.md '# 短文本' 小节")
     print(f"  3. python3 ai_score.py {brief_path} --newspic-brief")
     print(f"  4. python3 publish.py --account <main|tech> --type newspic --brief {brief_path}")
 
