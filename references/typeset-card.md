@@ -55,7 +55,7 @@ python3 scripts/article_browser.py batch <<'JSONL'
 JSONL
 ```
 
-已有 `mp-articles/main/_gen_tools/chartkit.py` 的文章继续用 `chartkit.shot(build, name, html, w, h)`，在整批的 `finally` 里调用 `chartkit.cleanup()`。新脚本不要照搬旧稿中的浏览器路径或强杀命令。渲染失败时不得上传上一次留下的 PNG。
+多张卡都用上面的 `batch`，不要照搬旧稿中的浏览器路径或强杀命令。渲染失败时不得上传上一次留下的 PNG。
 
 ## 浏览器实验
 

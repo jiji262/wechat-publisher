@@ -282,7 +282,7 @@ python3 scripts/article_browser.py shot /abs/card.html out.png --width 1080 --he
 python3 scripts/image_handler.py upload out.png   # 拿 CDN URL;封面走 publish.py --cover
 ```
 
-多张卡用 `chartkit.shot()` 或下方指南的 `batch` 一次处理，禁止逐张启动系统 Chrome、硬编码浏览器缓存版本或按进程名批量清理。模板见 `assets/typeset-card/template.html`。**渲染后必看，溢出会静默裁掉来源行**。具体用法见
+多张卡用 `python3 scripts/article_browser.py batch` 一次处理，禁止逐张启动系统 Chrome、硬编码浏览器缓存版本或按进程名批量清理。模板见 `assets/typeset-card/template.html`。**渲染后必看，溢出会静默裁掉来源行**。具体用法见
 [`references/typeset-card.md`](references/typeset-card.md)。适合封面、newspic 单信息点 / 新闻首卡、需要精确数据的文内图。
 
 #### 配图数量与类型
