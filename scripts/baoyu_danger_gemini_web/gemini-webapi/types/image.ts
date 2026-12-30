@@ -4,6 +4,69 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { logger } from '../utils/logger.js';
 import { cookie_header, fetch_with_timeout } from '../utils/http.js';
 
+const MAX_HOPS = 10;
+const HOP_TIMEOUT_MS = 30_000;
+const COOKIE_HOST = /(^|\.)google\.com$/;
+const GOOGLE_CONTENT_HOST = /(^|\.)google(usercontent)?\.com$/;
+// 只带 .google.com 域级鉴权 Cookie,跟浏览器一致;第三方图片站一个都不给
+const DOMAIN_COOKIE = /^(SID|HSID|SSID|APISID|SAPISID|SIDCC|NID|__Secure-[13]P(SID|SIDTS|SIDCC|SIDRTS|APISID))$/;
+
+// 2026-11 起 gg-dl 链接不带 alr=yes 会返回 403
+function with_alr(url: string): string {
+  if (!new URL(url).pathname.startsWith('/gg-dl/') || url.includes('alr=')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}alr=yes`;
+}
+
+function request_headers(url: string, cookies: Record<string, string> | null): Record<string, string> {
+  const headers: Record<string, string> = {
+    'User-Agent': 'Mozilla/5.0',
+    Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+    Referer: 'https://gemini.google.com/',
+  };
+  const { protocol, hostname } = new URL(url);
+  if (!cookies || protocol !== 'https:' || !COOKIE_HOST.test(hostname)) return headers;
+  const shared = Object.entries(cookies).filter(([name]) => DOMAIN_COOKIE.test(name));
+  if (shared.length > 0) headers.Cookie = cookie_header(Object.fromEntries(shared));
+  return headers;
+}
+
+// 带 alr=yes 时 Google 用 200 text/plain 正文给下一跳地址,不走 3xx
+async function text_redirect(res: Response, url: string): Promise<string | null> {
+  const is_text = res.headers.get('content-type')?.startsWith('text/plain') ?? false;
+  if (!res.ok || !is_text || !GOOGLE_CONTENT_HOST.test(new URL(url).hostname)) return null;
+  const body = (await res.text()).trim();
+  const target = !/\s/.test(body) && URL.canParse(body) ? new URL(body) : null;
+  if (target?.protocol !== 'https:' || !GOOGLE_CONTENT_HOST.test(target.hostname)) {
+    throw new Error('Image download failed: redirect body is not a Google https URL');
+  }
+  return body;
+}
+
+// 返回下一跳地址;null 表示当前响应就是最终结果
+async function next_hop(res: Response, url: string): Promise<string | null> {
+  if (res.status >= 300 && res.status < 400) {
+    const loc = res.headers.get('location');
+    return loc ? new URL(loc, url).toString() : null;
+  }
+  return text_redirect(res, url);
+}
+
+async function fetch_following(start: string, cookies: Record<string, string> | null): Promise<Response> {
+  let url = start;
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    const res = await fetch_with_timeout(url, {
+      method: 'GET',
+      headers: request_headers(url, cookies),
+      redirect: 'manual',
+      timeout_ms: HOP_TIMEOUT_MS,
+    });
+    const next = await next_hop(res, url);
+    if (!next) return res;
+    url = next;
+  }
+  throw new Error('Image download failed: too many redirects');
+}
+
 export class Image {
   constructor(
     public url: string,
@@ -32,35 +95,7 @@ export class Image {
       if (skip_invalid_filename) return null;
     }
 
-    const headers: Record<string, string> = {
-      'User-Agent': 'Mozilla/5.0',
-      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-      Referer: 'https://gemini.google.com/',
-    };
-    if (cookies) headers.Cookie = cookie_header(cookies);
-
-    let url = this.url;
-    let res: Response | null = null;
-    for (let i = 0; i < 10; i++) {
-      res = await fetch_with_timeout(url, {
-        method: 'GET',
-        headers,
-        redirect: 'manual',
-        timeout_ms: 30_000,
-      });
-
-      if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers.get('location');
-        if (!loc) break;
-        url = new URL(loc, url).toString();
-        continue;
-      }
-
-      break;
-    }
-
-    if (!res) throw new Error('Image download failed: no response');
-
+    const res = await fetch_following(with_alr(this.url), cookies);
     if (!res.ok) {
       throw new Error(`Error downloading image: ${res.status} ${res.statusText}`);
     }
