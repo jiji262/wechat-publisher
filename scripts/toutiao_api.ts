@@ -117,7 +117,8 @@ async function cmdPublish(ev: Evaluate, input: any) {
   const payload = {
     title: input.title, content: input.content,
     covers: JSON.stringify(covers),
-    coverType: input.cover ? 1 : 3,
+    // 1 无封面、2 单图、3 三图。填错的话,一打开编辑器它就自动保存,把封面清空
+    coverType: input.cover ? 2 : 1,
   }
   const res = await ev<any>(`(async () => {
     const P = ${JSON.stringify(payload)};

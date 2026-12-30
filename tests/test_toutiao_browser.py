@@ -223,18 +223,19 @@ def test_cover_goes_into_the_draft(ego):
     ego.run("publish", _draft(cover=cover))
     [event] = ego.events("publish")
     assert json.loads(event["publish"]["pgc_feed_covers"])[0]["uri"] == "tos/x"
-    assert json.loads(event["publish"]["draft_form_data"]) == {"coverType": 1}
+    assert json.loads(event["publish"]["draft_form_data"]) == {"coverType": 2}
 
 
 def test_publish_saves_a_draft_with_the_content_intact(ego):
     content = '<p>引号 " \' 反引号 ` 美元 ${x} 反斜杠 \\n 表情 🚀 </script></p>\n<p>\u2028第二段</p>'
-    result = ego.run("publish", _draft(content=content))
+    result = ego.run("publish", _draft(content=content, user={"id": 7, "name": "测试号"}))
     assert result["pgc_id"] == "7123456789"
     assert result["draft_url"].endswith("pgc_id=7123456789")
     [event] = ego.events("publish")
     assert event["publish"]["content"] == content
     assert event["publish"]["title"] == "一个足够长的标题"
     assert event["publish"]["save"] == "0"
+    assert event["publish"]["draft_form_data"] == '{"coverType":1}'     # 没给封面
 
 
 def test_rejected_draft_gives_the_reason_without_a_code_dump(ego):
@@ -264,10 +265,6 @@ def test_account_switched_after_the_upload_stops_the_draft(ego):
     result = ego.run("publish", _draft(user={"id": 8, "name": "另一个号"}))
     assert "另一个号" in result["error"] and "测试号" in result["error"]
     assert ego.events("publish") == []
-
-
-def test_same_account_as_the_upload_goes_through(ego):
-    assert ego.run("publish", _draft(user={"id": 7, "name": "测试号"}))["ok"] is True
 
 
 @pytest.mark.parametrize("scene, reason", [

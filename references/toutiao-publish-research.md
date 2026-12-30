@@ -184,7 +184,7 @@ is_refute_rumor=0
 timer_status=0
 timer_time=
 educluecard=
-draft_form_data={"coverType":1}     # 1=单图封面，3=无封面
+draft_form_data={"coverType":2}     # 1=无封面，2=单图，3=三图（2026-12-30 按编辑器自己存的值更正）
 pgc_feed_covers=<JSON 数组，见下>
 article_ad_type=3
 is_fans_article=0
