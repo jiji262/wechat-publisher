@@ -24,6 +24,8 @@ _YAML = textwrap.dedent("""\
         app_secret: "fake"
     integrations:
       toutiao:
+        browser: ego
+        ego_profile: "Profile 7"
         profile_dir: "~/tt-profile"
         chrome_path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         login_timeout_ms: 90000
@@ -32,7 +34,8 @@ _YAML = textwrap.dedent("""\
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for k in ("TOUTIAO_PROFILE_DIR", "TOUTIAO_CHROME_PATH", "TOUTIAO_LOGIN_TIMEOUT_MS"):
+    for k in ("TOUTIAO_BROWSER", "TOUTIAO_EGO_PROFILE",
+              "TOUTIAO_PROFILE_DIR", "TOUTIAO_CHROME_PATH", "TOUTIAO_LOGIN_TIMEOUT_MS"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -40,6 +43,8 @@ def test_toutiao_config_reaches_environment(write_config_yaml, monkeypatch):
     import os
     write_config_yaml(_YAML)
     config.load_env()
+    assert os.environ["TOUTIAO_BROWSER"] == "ego"
+    assert os.environ["TOUTIAO_EGO_PROFILE"] == "Profile 7"
     assert os.environ["TOUTIAO_PROFILE_DIR"] == os.path.expanduser("~/tt-profile")
     assert os.environ["TOUTIAO_CHROME_PATH"].endswith("Google Chrome")
     assert os.environ["TOUTIAO_LOGIN_TIMEOUT_MS"] == "90000"

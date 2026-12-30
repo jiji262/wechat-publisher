@@ -1,8 +1,8 @@
 /**
- * 头条 CDP 传输层:WebSocket 协议封装 + Chrome 启动 + 会话/登录态。
+ * 头条 CDP 传输层:WebSocket 协议封装 + Chrome 启动 + 会话/登录态。只在选了 Chrome 时用。
  *
- * 和 toutiao_cdp.ts 的分工:这里只管"怎么连上一个能签名的页面",
- * 具体调哪些头条接口在 toutiao_cdp.ts。
+ * 和 toutiao_api.ts 的分工:这里只管"怎么连上一个能签名的页面",
+ * 具体调哪些头条接口在 toutiao_api.ts。
  *
  * 零依赖:只用 bun/Node 内建模块。
  */
@@ -12,7 +12,11 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
-const PUBLISH_PAGE = 'https://mp.toutiao.com/profile_v4/graphic/publish?from=toutiao_pc'
+import {
+  PUBLISH_PAGE, SIGNING_FAILED, SIGNING_READY, SIGNING_TIMEOUT_MS,
+  askWho, log, sleep, type Evaluate, type User,
+} from './toutiao_api.ts'
+
 const DEFAULT_PROFILE = path.join(
   os.homedir(), 'Library/Application Support/wechat-publisher/toutiao-profile')
 const CHROME_CANDIDATES = [
@@ -21,9 +25,6 @@ const CHROME_CANDIDATES = [
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
 ]
 const LOGIN_WAIT_MS = Number(process.env.TOUTIAO_LOGIN_TIMEOUT_MS || 180_000)
-
-const log = (...a: unknown[]) => console.error('[toutiao]', ...a)
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // ------------------------------------------------------------------ CDP
 
@@ -134,8 +135,6 @@ async function closeProcess(proc: ChildProcess, graceMs = 10_000): Promise<void>
 
 // -------------------------------------------------------------- 会话封装
 
-type Evaluate = <T>(expr: string, timeoutMs?: number) => Promise<T>
-
 class Session {
   constructor(private cdp: Cdp, private sessionId: string, private proc: ChildProcess) {}
 
@@ -189,14 +188,8 @@ class Session {
     return r.result.value as T
   }
 
-  private async probeUser(): Promise<{ id: number; name: string } | null> {
-    return this.evaluate<any>(`(async () => {
-      try {
-        const r = await fetch('https://mp.toutiao.com/mp/agw/media/get_media_info', {credentials:'include'});
-        const j = await r.json();
-        return j && j.data && j.data.user ? {id:j.data.user.id, name:j.data.user.screen_name} : null;
-      } catch (e) { return null }
-    })()`, 30_000)
+  private async probeUser(): Promise<User | null> {
+    return (await askWho(this.evaluate)).user
   }
 
   /**
@@ -205,7 +198,7 @@ class Session {
    * 头几次探针失败通常只是页面还没加载完,不是真的没登录 —— 所以先静默重试几次,
    * 确认确实没有登录态之后才提示扫码,免得每次都打一句吓人的"未登录"。
    */
-  async waitLogin(): Promise<{ id: number; name: string }> {
+  async waitLogin(): Promise<User> {
     for (let i = 0; i < 4; i++) {
       const me = await this.probeUser()
       if (me) return me
@@ -229,7 +222,7 @@ class Session {
    * SDK 没加载完就发请求会拿到 7050 保存失败。用轮询而不是固定 sleep,
    * 因为加载耗时随网络波动。
    */
-  async waitSigningReady(timeoutMs = 45_000): Promise<void> {
+  async waitSigningReady(timeoutMs = SIGNING_TIMEOUT_MS): Promise<void> {
     const onPage = await this.evaluate<boolean>(
       `location.href.includes('graphic/publish')`)
     if (!onPage) {
@@ -237,17 +230,11 @@ class Session {
     }
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
-      const ready = await this.evaluate<boolean>(`(() => {
-        try {
-          return location.href.includes('graphic/publish')
-            && !/\\[native code\\]/.test(window.fetch.toString());
-        } catch (e) { return false }
-      })()`).catch(() => false)
+      const ready = await this.evaluate<boolean>(SIGNING_READY).catch(() => false)
       if (ready) return
       await sleep(1000)
     }
-    throw new Error(
-      '页面的签名 SDK 未就绪(45s 超时)。可能是网络问题导致 bdms.js 没加载出来,请重试。')
+    throw new Error(SIGNING_FAILED)
   }
 
   async close() {
@@ -256,6 +243,4 @@ class Session {
   }
 }
 
-
-export { Cdp, Session, log, sleep }
-export type { Evaluate }
+export { Cdp, Session }

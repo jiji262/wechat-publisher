@@ -103,9 +103,11 @@ def _load_unified_env() -> None:
     if isinstance(integrations, dict):
         _set_env_if_present("WECHATSYNC_MCP_TOKEN", integrations.get("wechatsync_mcp_token"))
 
-        # 头条走 CDP 直连,不存 cookie 明文,只需要一个独立的 Chrome profile 目录
+        # 头条的登录态留在浏览器的 profile 里,这里不存 cookie 明文
         toutiao = integrations.get("toutiao") or {}
         if isinstance(toutiao, dict):
+            _set_env_if_present("TOUTIAO_BROWSER", toutiao.get("browser"))
+            _set_env_if_present("TOUTIAO_EGO_PROFILE", toutiao.get("ego_profile"))
             _set_env_if_present("TOUTIAO_PROFILE_DIR", _expand_path(toutiao.get("profile_dir")))
             _set_env_if_present("TOUTIAO_CHROME_PATH", _expand_path(toutiao.get("chrome_path")))
             _set_env_if_present("TOUTIAO_LOGIN_TIMEOUT_MS", toutiao.get("login_timeout_ms"))

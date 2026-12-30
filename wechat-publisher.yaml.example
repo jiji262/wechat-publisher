@@ -67,9 +67,13 @@ integrations:
   # 多平台同步: @wechatsync/cli + Chrome 扩展 MCP token
   wechatsync_mcp_token: ""
 
-  # 今日头条(--platform toutiao)。走 CDP 直连,不存 cookie 明文,
-  # 登录态保存在下面这个独立的 Chrome profile 里,首次使用需扫码一次。
+  # 今日头条(--platform toutiao)。不存 cookie 明文,登录态留在浏览器里,首次使用需登录一次。
   toutiao:
+    # 用哪个浏览器: ego(ego lite)或 chrome。不写时,装了 ego lite 就用 ego,没装才用 chrome
+    # browser: ego
+    # ego lite 里登录头条号的 profile
+    # ego_profile: "Profile 1"
+    # 下面几项只在用 chrome 时有效:登录态保存在这个独立的 profile 里
     profile_dir: "~/Library/Application Support/wechat-publisher/toutiao-profile"
     # chrome_path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     # login_timeout_ms: 180000

@@ -470,13 +470,20 @@ python3 scripts/toutiao_publish.py --input article.md
 python3 scripts/toutiao_publish.py --check        # 只检查登录态
 ```
 
-**首次使用需要扫码一次**:会弹出一个独立 profile 的 Chrome 窗口,扫码后登录态长期保存在
-`integrations.toutiao.profile_dir`,之后可无人值守。
+**用哪个浏览器**:装了 ego lite 就用它的 `Profile 1`,没装才弹一个独立 profile 的 Chrome 窗口。
+要固定用某一个、或换 ego 的 profile,在 `integrations.toutiao` 里写 `browser` / `ego_profile`。
+选定之后出错就停,不换另一个再试 —— 那边是另一套登录态,可能是别的账号。
 
-工作方式:启一个带独立 profile 的 Chrome,用 CDP 在页面上下文里调头条的内部接口。
+**首次使用需要登录一次**,之后可无人值守。发之前先跑 `--check`,核对登录的是不是要发的那个号。
+
+- ego lite:没登录时,登录页会开在任务空间「头条登录（Profile 1）」里,命令马上报错退出。请用户登录后重跑;
+  和微信一起发的只重跑 `--platform toutiao`,不然微信会多一份草稿
+- Chrome:在弹出的窗口里扫码,默认等 3 分钟
+
+工作方式:在头条的发文页里调它的内部接口。
 之所以必须过浏览器,是因为头条的发布接口强制 `msToken`/`a_bogus` 签名,由页面内的
 风控 SDK 劫持 `window.fetch` 现算 —— 实测未签名请求返回 `7050 保存失败`。
-CDP 的 `Runtime.evaluate` 默认就在 MAIN world,因此能白嫖签名,不需要浏览器扩展。
+两种浏览器执行的代码都在页面的 MAIN world,因此能白嫖签名,不需要浏览器扩展。
 
 几条必须知道的平台约束:
 
@@ -579,8 +586,10 @@ mp-articles/<main|tech>/<YYYY-MM-DD>-<slug>/
 | `multi_publish.py` | **多平台同步**(阶段七,基于 @wechatsync/cli,默认不启用) |
 | `toutiao_publish.py` | **发布到今日头条**(`--platform toutiao`),入口 + CLI |
 | `toutiao_render.py` | Markdown → 头条裸 HTML(无内联样式,头条会全部清洗) |
-| `toutiao_cdp.ts` | (内部)头条浏览器侧命令:upload / publish / check |
-| `toutiao_cdp_client.ts` | (内部)CDP 传输层:WebSocket + Chrome 启动 + 登录态 |
+| `toutiao_cdp.ts` | (内部)头条浏览器侧入口:选 ego lite 还是 Chrome,执行 upload / publish / check |
+| `toutiao_api.ts` | (内部)头条的接口:查登录、传图、存草稿,两种浏览器共用 |
+| `toutiao_ego.ts` / `toutiao_ego_page.ts` | (内部)ego lite 方式:前者调 `ego-browser`,后者在 ego 里执行 |
+| `toutiao_cdp_client.ts` | (内部)Chrome 方式:WebSocket + Chrome 启动 + 登录态 |
 
 老代码中的 `from wechat_api import ...` 保持可用 —— `wechat_api.py` 现在只是 facade,把 `config.py` / `wechat_token.py` / `api.py` 的公共 API 重新导出。CLI `python3 scripts/wechat_api.py ...` 也继续工作。
 

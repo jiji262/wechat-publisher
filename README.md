@@ -102,7 +102,7 @@ python3 scripts/ai_score.py article.md --advisory --brief brief.md --account mai
 # 标题候选检查(只提示,不阻断发布)
 python3 scripts/title_check.py "候选标题 1" "候选标题 2"
 
-# 发布到今日头条(首次需扫码一次,之后无人值守)
+# 发布到今日头条(装了 ego lite 就用它,没装用 Chrome;首次需登录一次)
 python3 scripts/publish.py --input article.md --platform toutiao
 python3 scripts/publish.py --input article.md --platform wechat,toutiao
 ```

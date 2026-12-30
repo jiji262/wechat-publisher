@@ -229,6 +229,39 @@ def test_run_cdp_empty_output(monkeypatch):
     assert "没有输出" in str(e.value)
 
 
+@pytest.mark.parametrize("outcome", [
+    subprocess.TimeoutExpired(cmd="bun", timeout=1),
+    _Proc(stdout="", returncode=137),
+    _Proc(stdout="not json at all"),
+])
+def test_lost_publish_result_warns_before_a_rerun(monkeypatch, outcome):
+    """没拿到结果不等于没存进去,直接重跑会多一份草稿。传图和查登录重跑没事,不用吓人。"""
+    def _run(*a, **k):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+    monkeypatch.setattr(subprocess, "run", _run)
+    with pytest.raises(tp.ToutiaoPublishError, match="草稿箱"):
+        tp._run_cdp("publish")
+    with pytest.raises(tp.ToutiaoPublishError) as e:
+        tp._run_cdp("upload")
+    assert "草稿箱" not in str(e.value)
+
+
+def test_draft_is_tied_to_the_account_that_uploaded(article, monkeypatch):
+    calls = []
+
+    def _fake(command, payload=None, timeout=tp.DEFAULT_TIMEOUT):
+        calls.append((command, payload))
+        if command == "upload":
+            return {"ok": True, "user": {"id": 7, "name": "测试号"}, "images": {}, "cover": None}
+        return {"ok": True, "pgc_id": "1", "draft_url": "u"}
+
+    monkeypatch.setattr(tp, "_run_cdp", _fake)
+    tp.run(md_path=article, skip_ai_score=True, allow_missing_images=True)
+    assert _payload(calls, "publish")["user"] == {"id": 7, "name": "测试号"}
+
+
 def test_run_cdp_propagates_browser_error(monkeypatch):
     payload = json.dumps({"ok": False, "error": "登录等待超时(180s)"})
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Proc(stdout=payload))

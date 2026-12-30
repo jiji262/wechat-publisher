@@ -809,7 +809,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default="wechat",
         help="发布目标平台,逗号分隔: wechat / toutiao(默认 wechat)。"
              "如 --platform wechat,toutiao 一次发两边;--platform toutiao 只发头条。"
-             "头条走 CDP 直连,首次使用需在弹出的 Chrome 窗口扫码登录",
+             "头条要过浏览器:装了 ego lite 就用它,没装用 Chrome。首次使用需登录一次",
     )
     parser.add_argument(
         "--sync",

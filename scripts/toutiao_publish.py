@@ -11,7 +11,7 @@
       → toutiao_render 渲染成头条裸 HTML
       → [bun toutiao_cdp.ts publish]  写入草稿箱(save=0)
 
-浏览器侧为什么必须存在,见 toutiao_cdp.ts 的文件头注释。
+浏览器侧为什么必须存在,见 toutiao_api.ts 的文件头注释。
 
 用法:
     python3 toutiao_publish.py --check
@@ -38,6 +38,8 @@ from toutiao_render import ToutiaoRenderError, render_toutiao_html, validate_tit
 PLATFORM = "toutiao"
 CDP_SCRIPT = Path(__file__).parent / "toutiao_cdp.ts"
 DEFAULT_TIMEOUT = 600
+# 每次存草稿都是新建:没拿到结果不等于没存进去,直接重跑会多一份
+MAYBE_SAVED = "草稿可能已经存进去了,先看一眼头条的草稿箱,没有再重跑。"
 
 
 class ToutiaoPublishError(RuntimeError):
@@ -53,6 +55,7 @@ def _run_cdp(command: str, payload: Optional[dict] = None,
     """调用 bun toutiao_cdp.ts <command>,JSON 走 stdin/stdout。"""
     if not CDP_SCRIPT.exists():
         raise ToutiaoPublishError(f"缺少浏览器侧脚本: {CDP_SCRIPT}")
+    hint = MAYBE_SAVED if command == "publish" else ""
     try:
         proc = subprocess.run(
             ["bun", str(CDP_SCRIPT), command],
@@ -65,7 +68,7 @@ def _run_cdp(command: str, payload: Optional[dict] = None,
         ) from None
     except subprocess.TimeoutExpired:
         raise ToutiaoPublishError(
-            f"浏览器侧操作超时({timeout}s)。若是首次使用,请在弹出的 Chrome 窗口里及时扫码登录。"
+            f"浏览器侧操作超时({timeout}s)。若是首次使用 Chrome,请在弹出的窗口里及时扫码登录。{hint}"
         ) from None
 
     if proc.stderr:
@@ -73,11 +76,11 @@ def _run_cdp(command: str, payload: Optional[dict] = None,
 
     stdout = (proc.stdout or "").strip()
     if not stdout:
-        raise ToutiaoPublishError(f"浏览器侧没有输出(exit={proc.returncode})")
+        raise ToutiaoPublishError(f"浏览器侧没有输出(exit={proc.returncode})。{hint}")
     try:
         result = json.loads(stdout.splitlines()[-1])
     except json.JSONDecodeError as exc:
-        raise ToutiaoPublishError(f"浏览器侧输出不是合法 JSON: {stdout[:200]}") from exc
+        raise ToutiaoPublishError(f"浏览器侧输出不是合法 JSON: {stdout[:200]}。{hint}") from exc
 
     if not result.get("ok"):
         raise ToutiaoPublishError(result.get("error") or "浏览器侧执行失败")
@@ -85,7 +88,7 @@ def _run_cdp(command: str, payload: Optional[dict] = None,
 
 
 def check() -> Dict[str, Any]:
-    """检查头条号登录态。未登录会拉起 Chrome 让用户扫码。"""
+    """检查头条号登录态。没登录会打开登录页给用户。"""
     load_env()
     return _run_cdp("check", {}, timeout=DEFAULT_TIMEOUT)
 
@@ -153,11 +156,11 @@ def _upload_assets(images: List[tuple], cover_path: Optional[str]) -> Dict[str, 
     })
 
 
-def _create_draft(title: str, content_html: str,
-                  cover_info: Optional[dict]) -> Dict[str, Any]:
-    """写入头条草稿箱(save=0)。"""
+def _create_draft(title: str, content_html: str, upload: Dict[str, Any]) -> Dict[str, Any]:
+    """写入头条草稿箱(save=0)。upload 是传图的结果,存之前会核对还是不是同一个头条号。"""
     return _run_cdp("publish", {
-        "title": title, "content": content_html, "cover": cover_info,
+        "title": title, "content": content_html,
+        "cover": upload.get("cover"), "user": upload.get("user"),
     })
 
 
@@ -199,15 +202,14 @@ def _publish_into(
     print("\n[头条 2/3] 上传图片到头条 CDN...")
     upload = _upload_assets(images, cover_path)
     image_map = upload.get("images") or {}
-    cover_info = upload.get("cover")
     result["images"] = len(image_map)
-    result["cover"] = bool(cover_info)
+    result["cover"] = bool(upload.get("cover"))
 
     html = render_toutiao_html(content_md, image_map=image_map, skip_missing=allow_missing_images)
     print(f"  正文 HTML 生成完成 ({len(html)} 字符)")
 
     print("\n[头条 3/3] 写入草稿箱...")
-    published = _create_draft(resolved_title, html, cover_info)
+    published = _create_draft(resolved_title, html, upload)
     result.update(
         success=True,
         pgc_id=published.get("pgc_id"),
