@@ -1,6 +1,6 @@
 # 排版卡 / typeset-card —— 代码渲染的排版海报卡
 
-一套**手写 HTML/CSS → 无头 Chrome 截图**产出的图片风格,和本 skill 默认的 `generate_image.py`
+一套**手写 HTML/CSS → Playwright 无头截图**产出的图片风格,和本 skill 默认的 `generate_image.py`
 生图(手绘水彩信息图 / infographic 系列)是**两条完全不同的路**。
 
 **一句话**:排版卡不是"生成"的,是"排"出来的。核心优势是 AI 生图做不到的——**文字精确、可控、不糊**,
@@ -45,21 +45,43 @@
 ## 渲染(核心机制)
 
 ```bash
-# 手写 card.html(html,body 尺寸 = 画布尺寸,overflow:hidden),然后:
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless=new --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=2 --window-size=1080,1350 \
-  --screenshot=out.png "file:///abs/path/card.html"
-# → 2160×2700 的 2× retina PNG,再 image_handler.py upload
+# 从技能目录运行，输出 2160×2700 的 2× PNG
+python3 scripts/article_browser.py shot /abs/card.html out.png --width 1080 --height 1350
+
+# 多张卡共用一个浏览器，每张卡独享上下文。任一失败即停止，整批成功再上传。
+python3 scripts/article_browser.py batch <<'JSONL'
+{"source":"01.html","output":"01.png","width":1200,"height":760}
+{"source":"cover.html","output":"cover.png","width":900,"height":383,"scale":2}
+JSONL
 ```
 
-(装了 bun 的话,new-x-skill 里有个 `scripts/render-card.ts` 封装了同一条命令,可直接拷来用。)
+已有 `mp-articles/main/_gen_tools/chartkit.py` 的文章继续用 `chartkit.shot(build, name, html, w, h)`，在整批的 `finally` 里调用 `chartkit.cleanup()`。新脚本不要照搬旧稿中的浏览器路径或强杀命令。渲染失败时不得上传上一次留下的 PNG。
+
+## 浏览器实验
+
+在与实验相同的沙箱和环境里执行预检，保留原有进程隔离。默认用 Playwright 自己匹配的 Headless Shell，预检会实际启动并检查页面。若缺包或浏览器版本不匹配，停止本批，先修复实验环境。不要切换到个人浏览器、遍历缓存猜版本或关闭沙箱。
+
+```bash
+python3 scripts/article_browser.py check && python3 scripts/article_browser.py run /abs/case.py
+```
+
+每轮实验脚本定义 `run(context)`，只在传入的上下文里操作。入口会在成功或异常时关闭上下文和浏览器。脚本失败请抛出异常，让调度方停止后续轮次。
+
+```python
+def run(context):
+    page = context.new_page()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_content("<button>确认</button>")
+    page.get_by_role("button", name="确认").click()
+```
+
+独立子会话必须收到入口的绝对路径与失败处理要求。只在确实要验正式版 Chrome 时给 `check` 和 `run` 都显式加 `--system-chrome`，使用新上下文。若研究对象是模型自主选择工具的行为，固定浏览器会改变实验条件，单独分组记录，不与历史结果合并。
 
 ## 坑(都是踩过的)
 
 - **必看渲染图再发**:内容超出画布会**静默裁掉 footer / 来源行**。修法:调小 padding / 字号,或把
   `margin-top:auto` 换成固定 margin(auto 会把元素顶到底,内容一高就溢出)。
-- `html,body{width:Wpx;height:Hpx;overflow:hidden}` 必须和 `--window-size` **完全一致**。
+- `html,body{width:Wpx;height:Hpx;overflow:hidden}` 必须和 `--width`、`--height` **完全一致**。
 - 中文换行:避免 `" / "`(带空格),会在斜杠处尴尬断行。
 - **发前逐字核对文字**——排版卡的全部意义就在于文字精确、能被信任;新闻类还要先核实事实源。
 

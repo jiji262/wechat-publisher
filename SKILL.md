@@ -152,6 +152,8 @@ materials:
 
 目标:拿到可核对、带来源的材料。
 
+涉及浏览器的批量实验，在实际任务使用的沙箱内先运行 `python3 scripts/article_browser.py check`。成功后每轮用 `python3 scripts/article_browser.py run case.py`，由脚本提供 `run(context)`。把同一入口和失败即停的要求明确传给独立子会话。缺少匹配的 Headless Shell 或沙箱报错时停止并记录原因，禁止自动改用系统 Chrome 或放宽沙箱。只有明确测试正式版时才加 `--system-chrome`。见[实验用法](references/typeset-card.md#浏览器实验)。
+
 1. **权威层**(WebSearch):最新资讯 + 数据(优先 6 个月内)、相关案例、官方报告 / Release Notes / 当事人原文
 
 2. **真人层**:Reddit / HackerNews / V2EX / 即刻 / 少数派 / X / 知乎 / issue / commit 里的一线讨论。**只作为可以引用的材料**:原话 + 链接写进 research.md。不作为模仿句式的对象(会把别人的口头禅搬进来),也不写没有链接的转述。
@@ -271,17 +273,14 @@ python3 scripts/fidelity_check.py <dir>/article.draft.md <dir>/article.md --rese
 #### 排版卡(typeset-card)—— 代码渲染的排版海报卡(手绘之外的第二条路)
 
 `generate_image` 的手绘水彩会把中文和数字糊掉。**只要图里有必须一字不差的文字**(新闻 changelog、数据、
-带出处的原话、@handle、对比),或题材偏严肃(讣告、争议、反网暴),就改走排版卡:手写 HTML/CSS → 无头
-Chrome 2× 截图,文字精确、能上品牌色。四套配色:`ink`(挽联)/ `signal`(广播)/ `terminal`(终端新闻)/ `versus`(对比)。
+带出处的原话、@handle、对比),或题材偏严肃(讣告、争议、反网暴),就改走排版卡。用 HTML/CSS 排版，由 Playwright 配套的 Headless Shell 截取 2× 图片。四套配色有 `ink`(挽联)、`signal`(广播)、`terminal`(终端新闻) 和 `versus`(对比)。
 
 ```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
-  --window-size=1080,1350 --screenshot=out.png "file:///abs/card.html"
+python3 scripts/article_browser.py shot /abs/card.html out.png --width 1080 --height 1350 || exit 1
 python3 scripts/image_handler.py upload out.png   # 拿 CDN URL;封面走 publish.py --cover
 ```
 
-起手式 `assets/typeset-card/template.html`;完整设计系统 + 坑(**渲染后必看,溢出会静默裁掉来源行**)见
+多张卡用 `chartkit.shot()` 或下方指南的 `batch` 一次处理，禁止逐张启动系统 Chrome、硬编码浏览器缓存版本或按进程名批量清理。模板见 `assets/typeset-card/template.html`。**渲染后必看，溢出会静默裁掉来源行**。具体用法见
 [`references/typeset-card.md`](references/typeset-card.md)。适合封面、newspic 单信息点 / 新闻首卡、需要精确数据的文内图。
 
 #### 配图数量与类型
