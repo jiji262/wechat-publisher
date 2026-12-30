@@ -156,3 +156,21 @@ def test_repo_structure_library_parses_teardown_and_hard_number():
     assert teardown and "整体结构" in teardown["elements"]
     hook = writing_context._table_guide(guide, "开头钩子库", "hard-number", ("how", "avoid"))
     assert hook and "数字" in hook["how"]
+
+
+@pytest.mark.parametrize("account", ["main", "tech"])
+def test_public_walkthrough_reaches_writer_without_personal_experience(tmp_path, account):
+    brief = tmp_path / "brief.md"
+    brief.write_text(
+        "---\ntopic: Codex 修复空列表导出\narticle_structure: walkthrough\n"
+        "opening_hook: artifact-first\nexperiences: [无]\nmaterials:\n"
+        "  - '两次回放分别改了 18 和 2 个文件 | 示例记录'\n---\n"
+        "## 结构规划\n- 如何限定改动范围 | 示例记录 | 对比图\n",
+        encoding="utf-8",
+    )
+    context = writing_context.build_context(brief, account=account)
+    assert context["structure_guide"] and context["structure_guide"]["name"] == "walkthrough"
+    assert context["opening_guide"]["name"] == "artifact-first"
+    assert context["experiences"] == []
+    assert context["materials"] == ["两次回放分别改了 18 和 2 个文件 | 示例记录"]
+    assert context["outline"] == "- 如何限定改动范围 | 示例记录 | 对比图"
